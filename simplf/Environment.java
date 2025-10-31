@@ -15,7 +15,7 @@ class Environment {
 
     void assign(Token name, Object value) {
         if (name.type != TokenType.IDENTIFIER) {
-            throw new UnsupportedOperationException("attempting to assign to non-identifier");
+            throw new RuntimeError(name, "attempting to assign to non-identifier");
         }
 
         for (AssocList curr = env; curr != null ; curr = curr.next) {
@@ -24,12 +24,12 @@ class Environment {
                 return;
             }
         }
-        throw new UnsupportedOperationException("attempting to assign to undefined variable \"" + name.lexeme + "\"");
+        throw new RuntimeError(name, "attempting to assign to undefined variable");
     }
 
     Object get(Token name) {
         if (name.type != TokenType.IDENTIFIER) {
-            throw new UnsupportedOperationException("attempting to fetch value of non-identifier");
+            throw new RuntimeError(name, "attempting to fetch value of non-identifier");
         }
 
         for (AssocList curr = env; curr != null ; curr = curr.next) {
@@ -37,7 +37,7 @@ class Environment {
                 return curr.value;
             }
         }
-        throw new UnsupportedOperationException("variable \"" + name.lexeme + "\" is not defined");
+        throw new RuntimeError(name, "variable " + name.lexeme + " is not defined");
     }
 
     void dump() {

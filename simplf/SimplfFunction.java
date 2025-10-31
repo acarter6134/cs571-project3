@@ -17,8 +17,10 @@ class SimplfFunction implements SimplfCallable {
     }
 
     SimplfFunction(List<Token> params, Expr body, Environment closure) {
-	this.name = new Token(TokenType.IDENTIFIER, "lambda", null, -1, -1);
 	this.params = params;
+	int line = (! params.isEmpty()) ? params.get(0).line : -1;
+	int col = (! params.isEmpty()) ? params.get(0).col : -1;
+	this.name = new Token(TokenType.IDENTIFIER, "lambda", null, line, col);
 	this.body = List.of(new Stmt.Expression(body));
 	this.closure = closure;
     }
@@ -30,12 +32,10 @@ class SimplfFunction implements SimplfCallable {
     @Override
     public Object call(Interpreter interpreter, List<Object> args) {
 	if (this.params.size() != args.size()) {
-	    throw new UnsupportedOperationException("function "
-						    + this.name.lexeme
-						    + "() passed "
-						    + String.valueOf(args.size())
-						    + " arguments instead of "
-						    + String.valueOf(this.params.size()));
+	    throw new RuntimeError(this.name,
+				   "function "
+				   + this.name.lexeme
+				   + " passed invalid number of arguments");
 	}
 	Environment environment = new Environment(closure);
 	for (int i = 0; i < args.size(); ++i) {
