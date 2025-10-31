@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+
+for in_file in ./tests/*.simplf
+do
+	expected_out_file=$(sed 's/\.simplf/_out/' <<< "$in_file")
+	got_out_file=$(mktemp)
+	if ! python ./run.py "$in_file" &> "$got_out_file"
+	then
+		echo "--- FAIL: ./run.py exited with a nonzero exit code"
+		echo "$got_out_file"
+		continue
+	fi
+	
+	if output=$(diff -U 9999 --color=always "$expected_out_file" "$got_out_file")
+	then
+		echo "--- PASS: ${in_file} matches ${expected_out_file}"
+	else
+		echo "--- FAIL: ${in_file} does not match ${expected_out_file}"
+		echo "$output"
+	fi
+	true
+done
