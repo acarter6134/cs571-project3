@@ -1,6 +1,7 @@
-package simplf; 
+package simplf;
 
 import java.util.List;
+import java.util.ArrayList;
 
 import simplf.Expr.Lambda;
 import simplf.Stmt.For;
@@ -13,19 +14,36 @@ class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Object> {
 
     }
 
-    public void interpret(List<Stmt> stmts) {
+    public Object interpret_with_env(List<Stmt> stmts, Environment env) {
+        Environment old_environment = environment;
+        Object last_result = null;
+        environment = env;
         try {
             for (Stmt stmt : stmts) {
-                execute(stmt);
+                last_result = execute(stmt);
             }
         } catch (RuntimeError error) {
             Simplf.runtimeError(error);
         }
+        environment = old_environment;
+        return last_result;
+    }
+
+    public Object interpret(List<Stmt> stmts) {
+        Object last_result = null;
+        try {
+            for (Stmt stmt : stmts) {
+                last_result = execute(stmt);
+            }
+        } catch (RuntimeError error) {
+            Simplf.runtimeError(error);
+        }
+        return last_result;
     }
 
     @Override
     public Object visitExprStmt(Stmt.Expression stmt) {
-        throw new UnsupportedOperationException("TODO: implement statements");
+        return evaluate(stmt.expr);
     }
 
     @Override
@@ -37,32 +55,52 @@ class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Object> {
 
     @Override
     public Void visitVarStmt(Stmt.Var stmt) {
-        throw new UnsupportedOperationException("TODO: implement statements");
+        // HACK: See Environment.define definition
+        environment.define(stmt.name, stmt.name.lexeme, evaluate(stmt.initializer));
+        return null;
     }
 
     @Override
     public Object visitBlockStmt(Stmt.Block stmt) {
-        throw new UnsupportedOperationException("TODO: implement statements");
+        Object last_result = null;
+        Environment old_environment = environment;
+        environment = new Environment(environment);
+        for (Stmt s : stmt.statements) {
+            last_result = execute(s);
+        }
+        environment = old_environment;
+        return last_result;
     }
 
     @Override
     public Object visitIfStmt(Stmt.If stmt) {
-        throw new UnsupportedOperationException("TODO: implement statements");
+        if (isTruthy(evaluate(stmt.cond))) {
+            execute(stmt.thenBranch);
+        } else {
+            execute(stmt.elseBranch);
+        }
+        return null;
     }
 
     @Override
     public Object visitWhileStmt(Stmt.While stmt) {
-        throw new UnsupportedOperationException("TODO: implement statements");
+        while (isTruthy(evaluate(stmt.cond))) {
+            execute(stmt.body);
+        }
+        return null;
     }
 
     @Override
     public Object visitForStmt(For stmt) {
-        throw new UnsupportedOperationException("For loops are not interpreted.");
+        execute(stmt);
+        return null;
     }
 
     @Override
     public Object visitFunctionStmt(Stmt.Function stmt) {
-        throw new UnsupportedOperationException("TODO: implement statements");
+        SimplfFunction f = new SimplfFunction(stmt, environment);
+        environment.define(stmt.name, stmt.name.lexeme, f);
+        return f;
     }
 
     @Override
@@ -84,46 +122,46 @@ class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Object> {
         Object right = evaluate(expr.right);
 
         switch (expr.op.type) {
-            case PLUS:
-                if (left instanceof String || right instanceof String) {
-                    return stringify(left) + stringify(right);
-                }
-                if (left instanceof Double && right instanceof Double) {
-                    return (double) left + (double) right;
-                }
-                throw new RuntimeError(expr.op, "Addition operation not supported for operands.");
-            case MINUS:
-                checkNumbers(expr.op, left, right);
-                return (double) left - (double) right;
-            case STAR:
-                checkNumbers(expr.op, left, right);
-                return (double) left * (double) right;
-            case SLASH:
-                checkNumbers(expr.op, left, right);
-                if ((double) right == 0) {
-                    throw new RuntimeError(expr.op, "Cannot divide by zero.");
-                }
-                return (double) left / (double) right;
-            case GREATER:
-                checkNumbers(expr.op, left, right);
-                return (double) left > (double) right;
-            case GREATER_EQUAL:
-                checkNumbers(expr.op, left, right);
-                return (double) left >= (double) right;
-            case LESS:
-                checkNumbers(expr.op, left, right);
-                return (double) left < (double) right;
-            case LESS_EQUAL:
-                checkNumbers(expr.op, left, right);
-                return (double) left <= (double) right;
-            case EQUAL_EQUAL:
-                return isEqual(left, right);
-            case BANG_EQUAL:
-                return !isEqual(left, right);
-            case COMMA:
-                return right;
-            default:
-                break;
+        case PLUS:
+            if (left instanceof String || right instanceof String) {
+                return stringify(left) + stringify(right);
+            }
+            if (left instanceof Double && right instanceof Double) {
+                return (double) left + (double) right;
+            }
+            throw new RuntimeError(expr.op, "Addition operation not supported for operands.");
+        case MINUS:
+            checkNumbers(expr.op, left, right);
+            return (double) left - (double) right;
+        case STAR:
+            checkNumbers(expr.op, left, right);
+            return (double) left * (double) right;
+        case SLASH:
+            checkNumbers(expr.op, left, right);
+            if ((double) right == 0) {
+                throw new RuntimeError(expr.op, "Cannot divide by zero.");
+            }
+            return (double) left / (double) right;
+        case GREATER:
+            checkNumbers(expr.op, left, right);
+            return (double) left > (double) right;
+        case GREATER_EQUAL:
+            checkNumbers(expr.op, left, right);
+            return (double) left >= (double) right;
+        case LESS:
+            checkNumbers(expr.op, left, right);
+            return (double) left < (double) right;
+        case LESS_EQUAL:
+            checkNumbers(expr.op, left, right);
+            return (double) left <= (double) right;
+        case EQUAL_EQUAL:
+            return isEqual(left, right);
+        case BANG_EQUAL:
+            return !isEqual(left, right);
+        case COMMA:
+            return right;
+        default:
+            break;
         }
         return null;
     }
@@ -132,13 +170,13 @@ class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Object> {
     public Object visitUnary(Expr.Unary expr) {
         Object right = evaluate(expr.right);
         switch (expr.op.type) {
-            case MINUS:
-                checkNumber(expr.op, right);
-                return -(double) right;
-            case BANG:
-                return !isTruthy(right);
-            default:
-                break;
+        case MINUS:
+            checkNumber(expr.op, right);
+            return -(double) right;
+        case BANG:
+            return !isTruthy(right);
+        default:
+            break;
         }
         return null;
     }
@@ -155,11 +193,20 @@ class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Object> {
 
     @Override
     public Object visitVarExpr(Expr.Variable expr) {
-        throw new UnsupportedOperationException("TODO: implement variable references");
+        return environment.get(expr.name);
     }
+
     @Override
     public Object visitCallExpr(Expr.Call expr) {
-        throw new UnsupportedOperationException("TODO: implement function calls");
+        List<Object> args = new ArrayList<Object>();
+        for (Expr a : expr.args) {
+            args.add(evaluate(a));
+        }
+        Object callee = evaluate(expr.callee);
+        if (! (callee instanceof SimplfFunction)) {
+            throw new RuntimeError(expr.paren, "attempting to call non-function");
+        }
+        return ((SimplfFunction)callee).call(this, args);
     }
 
     private Object evaluate(Expr expr) {
@@ -168,7 +215,9 @@ class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Object> {
 
     @Override
     public Object visitAssignExpr(Expr.Assign expr) {
-        throw new UnsupportedOperationException("TODO: implement assignments");
+        Object val = evaluate(expr.value);
+        environment.assign(expr.name, val);
+        return val;
     }
 
     @Override
@@ -227,8 +276,6 @@ class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Object> {
 
     @Override
     public Object visitLambda(Lambda expr) {
-        throw new UnsupportedOperationException("TODO: implement variable references");
+        return new SimplfFunction(expr.params, expr.body, environment);
     }
-
-
-} 
+}

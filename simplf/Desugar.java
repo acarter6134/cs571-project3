@@ -25,7 +25,7 @@ import simplf.Stmt.While;
 public class Desugar implements Expr.Visitor<Expr>, Stmt.Visitor<Stmt> {
 
     public Desugar() {
-        
+
     }
 
     public List<Stmt> desugar(List<Stmt> stmts) {
@@ -70,19 +70,28 @@ public class Desugar implements Expr.Visitor<Expr>, Stmt.Visitor<Stmt> {
         }
 
         return new If(stmt.cond.accept(this),
-            stmt.thenBranch.accept(this),
-            new_else);
+                      stmt.thenBranch.accept(this),
+                      new_else);
     }
 
     @Override
     public Stmt visitWhileStmt(While stmt) {
         return new While(stmt.cond.accept(this),
-            stmt.body.accept(this));
+                         stmt.body.accept(this));
     }
 
     @Override
     public Stmt visitForStmt(For stmt) {
-        throw new UnsupportedOperationException("TODO: desugar for loops");
+        ArrayList<Stmt> loop_block =  new ArrayList<>();
+        ArrayList<Stmt> loop_body =  new ArrayList<>();
+
+        loop_block.add(new Stmt.Expression(stmt.init.accept(this)));
+
+        loop_body.add(stmt.body.accept(this));
+        loop_body.add(new Stmt.Expression(stmt.incr.accept(this)));
+        loop_block.add(new While(stmt.cond.accept(this), new Block(loop_body)));
+
+        return new Block(loop_block);
     }
 
     @Override
@@ -132,9 +141,9 @@ public class Desugar implements Expr.Visitor<Expr>, Stmt.Visitor<Stmt> {
 
     @Override
     public Expr visitConditionalExpr(Conditional expr) {
-        return new Conditional(expr.cond.accept(this), 
-            expr.thenBranch.accept(this),
-            expr.elseBranch.accept(this));
+        return new Conditional(expr.cond.accept(this),
+                               expr.thenBranch.accept(this),
+                               expr.elseBranch.accept(this));
     }
 
     @Override
