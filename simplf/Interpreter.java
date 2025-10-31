@@ -55,8 +55,7 @@ class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Object> {
 
     @Override
     public Void visitVarStmt(Stmt.Var stmt) {
-        // HACK: See Environment.define definition
-        environment.define(stmt.name, stmt.name.lexeme, evaluate(stmt.initializer));
+        environment.define(stmt.name, evaluate(stmt.initializer));
         return null;
     }
 
@@ -99,7 +98,7 @@ class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Object> {
     @Override
     public Object visitFunctionStmt(Stmt.Function stmt) {
         SimplfFunction f = new SimplfFunction(stmt, environment);
-        environment.define(stmt.name, stmt.name.lexeme, f);
+        environment.define(stmt.name, f);
         return f;
     }
 

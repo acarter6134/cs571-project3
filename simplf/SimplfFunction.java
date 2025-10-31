@@ -40,7 +40,6 @@ class SimplfFunction implements SimplfCallable {
 	Environment environment = new Environment(closure);
 	for (int i = 0; i < args.size(); ++i) {
 	    environment.define(this.params.get(i),
-			       this.params.get(i).lexeme,
 			       args.get(i));
 	}
 	return interpreter.interpret_with_env(this.body, environment);

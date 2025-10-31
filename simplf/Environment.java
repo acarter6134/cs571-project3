@@ -9,10 +9,8 @@ class Environment {
         env = enclosing.env;
     }
 
-    void define(Token varToken, String name, Object value) {
-        // HACK: I have no clue why a Token and a String are
-        // passed. I'm just going to ignore one.
-        env = new AssocList(name, value, env);
+    void define(Token name, Object value) {
+        env = new AssocList(name.lexeme, value, env);
     }
 
     void assign(Token name, Object value) {
